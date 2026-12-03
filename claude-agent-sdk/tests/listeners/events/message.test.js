@@ -346,4 +346,19 @@ describe('handleMessage', () => {
     assert.strictEqual(query.mock.callCount(), 0);
     assert.strictEqual(streamer.append.mock.callCount(), 0);
   });
+
+  it('warns and leaves processing when a DM reply fails', async (t) => {
+    t.mock.method(sdk, 'query', () => {
+      throw new Error('boom');
+    });
+    const say = mock.fn(async () => {});
+
+    await handle({ channel_type: 'im', text: "What's new?", ts: '1700000000.000100' }, { say });
+
+    assert.strictEqual(say.mock.calls[0].arguments[0].text, ':warning: Something went wrong! (Error: boom)');
+    assert.deepStrictEqual(
+      client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
+      ['processing', 'active'],
+    );
+  });
 });
