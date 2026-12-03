@@ -22,7 +22,10 @@ describe('handleMessage', () => {
   beforeEach((t) => {
     sessionStore._store.clear();
     setEnv(/** @type {import('node:test').TestContext} */ (t), { OWNER_USER_ID: 'U0WNER' });
-    client = { chat: { postEphemeral: mock.fn(async () => ({ ok: true })) } };
+    client = {
+      agents: { sessions: { setStatus: mock.fn(async () => {}) } },
+      chat: { postEphemeral: mock.fn(async () => ({ ok: true })) },
+    };
     context = { botUserId: 'UB0T', userId: 'U123', userToken: 'xoxp-123' };
     logger = { error: mock.fn() };
     streamer = { append: mock.fn(async () => {}), stop: mock.fn(async () => {}) };
@@ -41,7 +44,6 @@ describe('handleMessage', () => {
         logger,
         say: mock.fn(async () => {}),
         sayStream: () => streamer,
-        setStatus: mock.fn(async () => {}),
         ...overrides,
       }),
     );
@@ -179,6 +181,11 @@ describe('handleMessage', () => {
     assert.strictEqual(options.mcpServers['slack-mcp'].headers.Authorization, 'Bearer xoxp-123');
     assert.ok(options.systemPrompt.includes('Your reply is private'));
     assert.strictEqual(sessionStore.getSession('C123', '1700000000.000100', 'U123'), 'session-1');
+    assert.deepStrictEqual(client.agents.sessions.setStatus.mock.calls[0].arguments[0], {
+      channel_id: 'C123',
+      thread_ts: '1700000000.000100',
+      status: 'processing',
+    });
   });
 
   it("excludes the owner's history from a teammate reply in an engaged thread", async (t) => {
@@ -338,5 +345,20 @@ describe('handleMessage', () => {
 
     assert.strictEqual(query.mock.callCount(), 0);
     assert.strictEqual(streamer.append.mock.callCount(), 0);
+  });
+
+  it('warns and leaves processing when a DM reply fails', async (t) => {
+    t.mock.method(sdk, 'query', () => {
+      throw new Error('boom');
+    });
+    const say = mock.fn(async () => {});
+
+    await handle({ channel_type: 'im', text: "What's new?", ts: '1700000000.000100' }, { say });
+
+    assert.strictEqual(say.mock.calls[0].arguments[0].text, ':warning: Something went wrong! (Error: boom)');
+    assert.deepStrictEqual(
+      client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
+      ['processing', 'active'],
+    );
   });
 });

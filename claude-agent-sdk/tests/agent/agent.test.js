@@ -61,7 +61,7 @@ function resultMessage(overrides = {}) {
 /**
  * @param {import('node:test').TestContext} t
  * @param {import('../../agent/agent.js').AgentDeps} deps
- * @param {{ messages?: any[], sessionId?: string, persistSession?: boolean }} [options]
+ * @param {{ messages?: any[], sessionId?: string, persistSession?: boolean, abortController?: AbortController }} [options]
  */
 async function runWith(t, deps, { messages = [resultMessage()], ...options } = {}) {
   const query = t.mock.method(sdk, 'query', async function* () {
@@ -344,6 +344,12 @@ describe('agent', () => {
     it('can skip session persistence', async (t) => {
       const { options } = await runWith(t, makeDeps(), { persistSession: false });
       assert.strictEqual(options.persistSession, false);
+    });
+
+    it('passes the stop button abort controller to the run', async (t) => {
+      const abortController = new AbortController();
+      const { options } = await runWith(t, makeDeps(), { abortController });
+      assert.strictEqual(options.abortController, abortController);
     });
 
     it('uses the built instructions', async (t) => {

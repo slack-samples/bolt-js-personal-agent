@@ -26,6 +26,7 @@ describe('handleMessage', () => {
       stop: mock.fn(async () => {}),
     };
     client = {
+      agents: { sessions: { setStatus: mock.fn(async () => {}) } },
       canvases: {
         create: mock.fn(async () => ({
           ok: true,
@@ -67,7 +68,6 @@ describe('handleMessage', () => {
         logger,
         say: mock.fn(),
         sayStream: () => streamer,
-        setStatus: mock.fn(),
         ...overrides,
       }),
     );
@@ -218,6 +218,11 @@ describe('handleMessage', () => {
     assert.strictEqual(mcp.authorization(mcp.servers[0]), 'Bearer xoxp-123');
     assert.ok(instructions(model).includes('Your reply is private'));
     assert.ok(conversationStore.getHistory('C123', '1700000000.000100', 'U123'));
+    assert.deepStrictEqual(client.agents.sessions.setStatus.mock.calls[0].arguments[0], {
+      channel_id: 'C123',
+      thread_ts: '1700000000.000100',
+      status: 'processing',
+    });
   });
 
   it("keeps the owner's history out of a teammate's reply in an engaged thread", async (t) => {
@@ -378,5 +383,20 @@ describe('handleMessage', () => {
 
     assert.strictEqual(model.inputs.length, 0);
     assert.strictEqual(streamer.append.mock.callCount(), 0);
+  });
+
+  it('warns and leaves processing when a DM reply fails', async (t) => {
+    scripted(t, () => {
+      throw new Error('boom');
+    });
+    const say = mock.fn(async () => {});
+
+    await handle({ channel_type: 'im', text: "What's new?", ts: '1700000000.000100' }, { say });
+
+    assert.strictEqual(say.mock.calls[0].arguments[0].text, ':warning: Something went wrong! (Error: boom)');
+    assert.deepStrictEqual(
+      client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
+      ['processing', 'active'],
+    );
   });
 });

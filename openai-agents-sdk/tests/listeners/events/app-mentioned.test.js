@@ -21,13 +21,12 @@ async function mention(context, event) {
   };
   await handleAppMentioned(
     /** @type {any} */ ({
-      client: {},
+      client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } },
       context,
       event: { channel: 'C123', ...event },
       logger: { error: mock.fn() },
       say: mock.fn(),
       sayStream: () => streamer,
-      setStatus: mock.fn(),
     }),
   );
   return streamer;
@@ -47,7 +46,7 @@ describe('handleAppMentioned', () => {
 
     await handleAppMentioned(
       /** @type {any} */ ({
-        client: {},
+        client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } },
         context: {
           botUserId: 'B123',
           userId: 'U123',
@@ -60,7 +59,6 @@ describe('handleAppMentioned', () => {
         logger: { error: mock.fn() },
         say: mock.fn(),
         sayStream: () => streamer,
-        setStatus: mock.fn(),
       }),
     );
 
@@ -122,5 +120,30 @@ describe('handleAppMentioned', () => {
     );
 
     assert.deepStrictEqual(model.inputs[0], [{ type: 'message', role: 'user', content: 'ask <@U456> about X' }]);
+  });
+
+  it('warns and leaves processing when the agent fails', async (t) => {
+    scripted(t, () => {
+      throw new Error('boom');
+    });
+    const client = { agents: { sessions: { setStatus: mock.fn(async () => {}) } } };
+    const say = mock.fn(async () => {});
+
+    await handleAppMentioned(
+      /** @type {any} */ ({
+        client,
+        context: { botUserId: 'B123', userId: 'U123' },
+        event: { channel: 'C123', text: '<@B123> hello', ts: '1700000000.000100' },
+        logger: { error: mock.fn() },
+        say,
+        sayStream: mock.fn(),
+      }),
+    );
+
+    assert.strictEqual(say.mock.calls[0].arguments[0].text, ':warning: Something went wrong! (Error: boom)');
+    assert.deepStrictEqual(
+      client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
+      ['processing', 'active'],
+    );
   });
 });

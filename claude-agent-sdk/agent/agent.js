@@ -267,10 +267,10 @@ function allowedToolName(server, toolName) {
 
 /**
  * @param {AgentDeps} deps
- * @param {{ sessionId?: string, persistSession?: boolean }} [options]
+ * @param {{ sessionId?: string, persistSession?: boolean, abortController?: AbortController }} [options]
  * @returns {import('@anthropic-ai/claude-agent-sdk').Options}
  */
-export function buildOptions(deps, { sessionId, persistSession = true } = {}) {
+export function buildOptions(deps, { sessionId, persistSession = true, abortController } = {}) {
   const token = replyUserToken(deps.userToken, Boolean(deps.isPrivateReply));
   const tools = token ? mcpLocalTools(deps) : localTools(deps);
 
@@ -306,6 +306,7 @@ export function buildOptions(deps, { sessionId, persistSession = true } = {}) {
     env: { ...process.env, CLAUDE_CONFIG_DIR },
     settings: SESSION_SETTINGS,
     persistSession,
+    abortController,
   };
 }
 
@@ -315,11 +316,11 @@ export function buildOptions(deps, { sessionId, persistSession = true } = {}) {
  * Privacy wins: user tokens attach only to replies only that user sees.
  * @param {string} text - The user's message text.
  * @param {AgentDeps} deps - Dependencies for tools that need Slack API access.
- * @param {{ sessionId?: string, persistSession?: boolean }} [options]
+ * @param {{ sessionId?: string, persistSession?: boolean, abortController?: AbortController }} [options]
  * @returns {Promise<AgentResult>}
  */
-export async function runAgent(text, deps, { sessionId, persistSession = true } = {}) {
-  const options = buildOptions(deps, { sessionId, persistSession });
+export async function runAgent(text, deps, { sessionId, persistSession = true, abortController } = {}) {
+  const options = buildOptions(deps, { sessionId, persistSession, abortController });
 
   /** @type {string[]} */
   const toolNames = [];

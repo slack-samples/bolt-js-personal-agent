@@ -256,6 +256,13 @@ describe('runAgent', () => {
     assert.deepStrictEqual(toolNames(model), BASE_TOOLS);
   });
 
+  it('passes the stop button signal to the model', async (t) => {
+    const model = scripted(t, () => say('Done.'));
+    const controller = new AbortController();
+    await runAgent('hi', makeDeps({ channelId: 'C123' }), controller.signal);
+    assert.strictEqual(model.requests[0].signal, controller.signal);
+  });
+
   it('explains max turns', async (t) => {
     t.mock.method(Math, 'random', () => 0);
     scripted(t, () => call('add_emoji_reaction', { emoji_name: 'tada' }));
