@@ -1,6 +1,3 @@
-/**
- * In-flight agent runs, keyed by channel and thread, so the stop button can abort them.
- */
 export class RunStore {
   constructor() {
     /** @private @type {Map<string, Map<AbortController, number>>} */
@@ -10,7 +7,7 @@ export class RunStore {
   /**
    * @param {string} channelId
    * @param {string} threadTs
-   * @param {string} messageTs - The message the run answers.
+   * @param {string} messageTs
    * @returns {AbortController}
    */
   start(channelId, threadTs, messageTs) {
@@ -40,7 +37,7 @@ export class RunStore {
   /**
    * @param {string} channelId
    * @param {string} threadTs
-   * @param {string} stoppedTs - When the stop button was pressed.
+   * @param {string} stoppedTs
    * @returns {void}
    */
   stopBefore(channelId, threadTs, stoppedTs) {

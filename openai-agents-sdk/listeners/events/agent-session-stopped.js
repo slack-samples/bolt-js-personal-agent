@@ -1,7 +1,6 @@
 import { runStore } from '../../thread-context/index.js';
 
 /**
- * Handle the native stop button by stopping the thread's runs.
  * @param {import('@slack/bolt').AllMiddlewareArgs & import('@slack/bolt').SlackEventMiddlewareArgs<'agent_session_stopped'>} args
  * @returns {Promise<void>}
  */

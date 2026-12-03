@@ -263,7 +263,7 @@ function outOfTurns() {
  * Privacy wins: user tokens attach only to replies only that user sees.
  * @param {string | import('@openai/agents').AgentInputItem[]} inputItems
  * @param {AgentDeps} deps
- * @param {AbortSignal} [signal] - Aborts the run when the stop button is pressed.
+ * @param {AbortSignal} [signal]
  * @returns {Promise<AgentResult>}
  */
 export async function runAgent(inputItems, deps, signal = undefined) {

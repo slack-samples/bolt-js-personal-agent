@@ -316,7 +316,7 @@ export function buildOptions(deps, { sessionId, persistSession = true, abortCont
  * Privacy wins: user tokens attach only to replies only that user sees.
  * @param {string} text - The user's message text.
  * @param {AgentDeps} deps - Dependencies for tools that need Slack API access.
- * @param {{ sessionId?: string, persistSession?: boolean, abortController?: AbortController }} [options] - `abortController` aborts the run when the stop button is pressed.
+ * @param {{ sessionId?: string, persistSession?: boolean, abortController?: AbortController }} [options]
  * @returns {Promise<AgentResult>}
  */
 export async function runAgent(text, deps, { sessionId, persistSession = true, abortController } = {}) {
