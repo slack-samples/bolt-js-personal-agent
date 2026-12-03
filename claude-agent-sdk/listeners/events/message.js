@@ -1,6 +1,6 @@
 import { runAgent } from '../../agent/index.js';
 import { buildReplyDeps } from '../../agent/reply-deps.js';
-import { sessionStore } from '../../thread-context/index.js';
+import { runStore, sessionStore } from '../../thread-context/index.js';
 import { buildFeedbackBlocks } from '../views/feedback-builder.js';
 
 const LEARNED_SUBTYPES = [undefined, 'file_share', 'thread_broadcast'];
@@ -75,7 +75,8 @@ export async function handleMessage(args) {
  * @param {boolean} isDm
  * @returns {Promise<void>}
  */
-async function replyToMessage({ client, context, logger, say, sayStream, setStatus }, event, isDm) {
+async function replyToMessage({ client, context, logger, say, sayStream }, event, isDm) {
+  const run = runStore.start(event.channel, event.thread_ts || event.ts, event.ts);
   try {
     const channelId = event.channel;
     const text = event.text ?? '';
@@ -85,19 +86,11 @@ async function replyToMessage({ client, context, logger, say, sayStream, setStat
 
     const sessionId = sessionStore.getSession(channelId, threadTs, userId);
 
-    await setStatus({
-      status: 'Thinking…',
-      loading_messages: [
-        'Teaching the hamsters to type faster…',
-        'Untangling the internet cables…',
-        'Consulting the office goldfish…',
-        'Polishing up the response just for you…',
-        'Convincing the AI to stop overthinking…',
-      ],
-    });
+    await client.agents.sessions.setStatus({ channel_id: channelId, thread_ts: threadTs, status: 'processing' });
 
     const deps = buildReplyDeps(client, context, event, isDm);
-    const result = await runAgent(text, deps, { sessionId: sessionId ?? undefined });
+    const result = await runAgent(text, deps, { sessionId: sessionId ?? undefined, abortController: run });
+    if (run.signal.aborted) return;
 
     const streamer = sayStream();
     await streamer.append({ markdown_text: result.finalOutput });
@@ -108,11 +101,22 @@ async function replyToMessage({ client, context, logger, say, sayStream, setStat
       sessionStore.setSession(channelId, threadTs, userId, result.sessionId);
     }
   } catch (e) {
+    if (run.signal.aborted) return;
     logger.error(`Failed to handle message: ${e}`);
-    await say({
-      text: `:warning: Something went wrong! (${e})`,
-      thread_ts: event.thread_ts || event.ts,
-    });
+    try {
+      await say({
+        text: `:warning: Something went wrong! (${e})`,
+        thread_ts: event.thread_ts || event.ts,
+      });
+    } finally {
+      await client.agents.sessions.setStatus({
+        channel_id: event.channel,
+        thread_ts: event.thread_ts || event.ts,
+        status: 'active',
+      });
+    }
+  } finally {
+    runStore.finish(event.channel, event.thread_ts || event.ts, run);
   }
 }
 

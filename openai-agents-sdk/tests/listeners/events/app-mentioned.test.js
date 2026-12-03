@@ -21,13 +21,12 @@ async function mention(context, event) {
   };
   await handleAppMentioned(
     /** @type {any} */ ({
-      client: {},
+      client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } },
       context,
       event: { channel: 'C123', ...event },
       logger: { error: mock.fn() },
       say: mock.fn(),
       sayStream: () => streamer,
-      setStatus: mock.fn(),
     }),
   );
   return streamer;
@@ -47,7 +46,7 @@ describe('handleAppMentioned', () => {
 
     await handleAppMentioned(
       /** @type {any} */ ({
-        client: {},
+        client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } },
         context: {
           botUserId: 'B123',
           userId: 'U123',
@@ -60,7 +59,6 @@ describe('handleAppMentioned', () => {
         logger: { error: mock.fn() },
         say: mock.fn(),
         sayStream: () => streamer,
-        setStatus: mock.fn(),
       }),
     );
 

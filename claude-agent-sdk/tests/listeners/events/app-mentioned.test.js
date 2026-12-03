@@ -21,13 +21,12 @@ function makeStreamer() {
 async function mention(context, event, streamer = makeStreamer()) {
   await handleAppMentioned(
     /** @type {any} */ ({
-      client: {},
+      client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } },
       context,
       event: { channel: 'C123', ...event },
       logger: { error: mock.fn() },
       say: mock.fn(async () => {}),
       sayStream: () => streamer,
-      setStatus: mock.fn(async () => {}),
     }),
   );
 }

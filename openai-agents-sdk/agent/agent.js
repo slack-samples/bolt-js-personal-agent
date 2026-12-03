@@ -263,10 +263,11 @@ function outOfTurns() {
  * Privacy wins: user tokens attach only to replies only that user sees.
  * @param {string | import('@openai/agents').AgentInputItem[]} inputItems
  * @param {AgentDeps} deps
+ * @param {AbortSignal} [signal] - Aborts the run when the stop button is pressed.
  * @returns {Promise<AgentResult>}
  */
-export async function runAgent(inputItems, deps) {
-  const result = await runWithTools(inputItems, deps);
+export async function runAgent(inputItems, deps, signal = undefined) {
+  const result = await runWithTools(inputItems, deps, signal);
   const output = typeof result.finalOutput === 'string' ? result.finalOutput : '';
   return {
     finalOutput: output.trim() ? output : ERROR_REPLY,
@@ -278,15 +279,17 @@ export async function runAgent(inputItems, deps) {
 /**
  * @param {string | import('@openai/agents').AgentInputItem[]} inputItems
  * @param {AgentDeps} deps
+ * @param {AbortSignal} [signal]
  * @returns {Promise<import('@openai/agents').RunResult<any, any>>}
  */
-async function runWithTools(inputItems, deps) {
+async function runWithTools(inputItems, deps, signal) {
   const options = {
     context: deps,
     errorHandlers: {
       maxTurns: outOfTurns,
     },
     maxTurns: MAX_TURNS,
+    signal,
   };
   const token = replyUserToken(deps.userToken, deps.isPrivateReply);
   if (!token) {
