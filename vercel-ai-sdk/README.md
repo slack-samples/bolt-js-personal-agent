@@ -251,14 +251,14 @@ ngrok http 3000
 
 2. Copy the `https://*.ngrok-free.app` URL from the ngrok output.
 
-3. Link this directory to a Vercel project, and create a private [Vercel Blob](https://vercel.com/docs/vercel-blob) store for OAuth installations and `SOUL.md` that's connected to the Development environment:
+3. Link this directory to a Vercel project, and create a private [Vercel Blob](https://vercel.com/docs/vercel-blob) store for OAuth installations and `SOUL.md` that's connected only to the Development environment:
 
 ```sh
 npx vercel link
-npx vercel blob create-store my-personal-agent --access private --environment development --environment production
+npx vercel blob create-store my-personal-agent-dev --access private --environment development
 ```
 
-If you already created a store while deploying, connect it to the Development environment from the project's _Storage_ tab instead.
+Keep this store separate from the one your deployment uses. Installations are keyed by team and the soul lives at one path, so a shared store lets an install under `vercel dev` replace the deployed app's bot token, and an onboarding interview overwrite the deployed soul.
 
 4. Download the Development environment to `.env.local`. It holds the Blob store's credentials and an AI Gateway token that lasts 12 hours:
 
@@ -309,11 +309,13 @@ This mode serves the app from [Vercel Functions](https://vercel.com/docs/functio
 npx vercel link
 ```
 
-2. Create a private [Vercel Blob](https://vercel.com/docs/vercel-blob) store for OAuth installations and `SOUL.md`, and connect it to the project when prompted:
+2. Create a private [Vercel Blob](https://vercel.com/docs/vercel-blob) store for OAuth installations and `SOUL.md`, and connect it to the Production and Preview environments:
 
 ```sh
-npx vercel blob create-store my-personal-agent --access private
+npx vercel blob create-store my-personal-agent --access private --environment production --environment preview
 ```
+
+If you develop with `vercel dev`, give Development its own store as described above, so local installs and onboarding don't change the deployed app.
 
 3. Create the deployed Slack app:
    - Set `socket_mode_enabled` to `false` in `manifest.json`

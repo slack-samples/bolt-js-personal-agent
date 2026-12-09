@@ -2,8 +2,18 @@ import assert from 'node:assert';
 import { beforeEach, describe, it, mock } from 'node:test';
 
 import { handleMessage } from '../../../listeners/events/message.js';
-import { conversationStore } from '../../../thread-context/index.js';
-import { call, fakeModel, fakeSlackMcp, freshStores, instructions, say, toolNames, withOwner } from '../../helpers.js';
+import { conversationStore, stopStore } from '../../../thread-context/index.js';
+import {
+  call,
+  fakeModel,
+  fakeSlackMcp,
+  freshStores,
+  instructions,
+  say,
+  toolNames,
+  unlessAborted,
+  withOwner,
+} from '../../helpers.js';
 
 describe('handleMessage', () => {
   let client;
@@ -391,5 +401,56 @@ describe('handleMessage', () => {
       client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
       ['processing', 'active'],
     );
+  });
+
+  describe('after the stop button', () => {
+    it('posts nothing and saves no history once the model rejects the aborted run', async (t) => {
+      await stopStore.stop('D123', '1.0', '3.0');
+      fakeModel(t, (_callNumber, options) => unlessAborted(options, say('Done.')));
+      const sayMock = mock.fn(async () => {});
+      const sayStream = mock.fn(() => streamer);
+
+      await handle(
+        { channel: 'D123', channel_type: 'im', text: 'rotate the secret', ts: '1.0' },
+        { say: sayMock, sayStream },
+      );
+
+      assert.strictEqual(sayMock.mock.callCount(), 0);
+      assert.strictEqual(sayStream.mock.callCount(), 0);
+      assert.strictEqual(logger.error.mock.callCount(), 0);
+      assert.strictEqual(await conversationStore.getHistory('D123', '1.0', 'U123'), null);
+    });
+
+    it('posts nothing and saves no history when the stop lands after the run finishes', async (t) => {
+      fakeModel(t, () => say('Done.'));
+      client.agents.sessions.setStatus = mock.fn(async ({ status }) => {
+        if (status === 'processing') await stopStore.stop('D123', '1.0', '3.0');
+      });
+      const sayMock = mock.fn(async () => {});
+      const sayStream = mock.fn(() => streamer);
+
+      await handle(
+        { channel: 'D123', channel_type: 'im', text: 'rotate the secret', ts: '1.0' },
+        { say: sayMock, sayStream },
+      );
+
+      assert.strictEqual(sayMock.mock.callCount(), 0);
+      assert.strictEqual(sayStream.mock.callCount(), 0);
+      assert.strictEqual(await conversationStore.getHistory('D123', '1.0', 'U123'), null);
+    });
+  });
+
+  it('logs a failed history save without warning under the answer', async (t) => {
+    fakeModel(t, () => say('Done.'));
+    t.mock.method(conversationStore, 'setHistory', async () => {
+      throw new Error('cache down');
+    });
+    const sayMock = mock.fn(async () => {});
+
+    await handle({ channel: 'D123', channel_type: 'im', text: 'hi', ts: '1.0' }, { say: sayMock });
+
+    assert.strictEqual(streamer.stop.mock.callCount(), 1);
+    assert.strictEqual(sayMock.mock.callCount(), 0);
+    assert.match(logger.error.mock.calls[0].arguments[0], /Failed to save the conversation history: Error: cache down/);
   });
 });

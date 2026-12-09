@@ -80,11 +80,11 @@ describe('ConversationStore', () => {
   });
 
   it('knows a thread anyone has a conversation in', async () => {
-    assert.strictEqual(await store.hasThread('C1', 'T1'), false);
+    assert.strictEqual(await store.hasAnyConversation('C1', 'T1'), false);
     await store.setHistory('C1', 'T1', 'U1', []);
-    assert.strictEqual(await store.hasThread('C1', 'T1'), true);
-    assert.strictEqual(await store.hasThread('C1', 'T2'), false);
-    assert.strictEqual(await store.hasThread('C2', 'T1'), false);
+    assert.strictEqual(await store.hasAnyConversation('C1', 'T1'), true);
+    assert.strictEqual(await store.hasAnyConversation('C1', 'T2'), false);
+    assert.strictEqual(await store.hasAnyConversation('C2', 'T1'), false);
   });
 
   it('forgets the thread after the ttl', async (t) => {
@@ -92,6 +92,6 @@ describe('ConversationStore', () => {
     const expiring = new ConversationStore(getCache({ namespace: 'thread-context-thread-expiry-test' }), 60);
     await expiring.setHistory('C1', 'T1', 'U1', []);
     t.mock.timers.tick(61 * 1000);
-    assert.strictEqual(await expiring.hasThread('C1', 'T1'), false);
+    assert.strictEqual(await expiring.hasAnyConversation('C1', 'T1'), false);
   });
 });

@@ -17,7 +17,6 @@ const FALLBACK_TEMPLATE = '# Soul\n\n## Identity\n\n## About me\n\n## Goals\n';
  */
 
 /**
- * Keeps the soul in `SOUL.md` next to the app, for `slack run` and `npm start`.
  * @implements {SoulStore}
  */
 export class FileSoulStore {
@@ -50,7 +49,6 @@ export class FileSoulStore {
 }
 
 /**
- * Keeps the soul in a private Vercel Blob, since Vercel Functions can't write to their own files.
  * @implements {SoulStore}
  */
 export class BlobSoulStore {

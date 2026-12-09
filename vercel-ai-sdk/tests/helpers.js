@@ -127,7 +127,7 @@ function usage() {
 /**
  * Stand in for AI Gateway for this test. The model answers its nth call with `script(n)`, counting from 1.
  * @param {import('node:test').TestContext} t
- * @param {(callNumber: number) => import('@ai-sdk/provider').LanguageModelV4GenerateResult} script
+ * @param {(callNumber: number, options: import('@ai-sdk/provider').LanguageModelV4CallOptions) => import('@ai-sdk/provider').LanguageModelV4GenerateResult} script
  */
 export function fakeModel(t, script) {
   /** @type {import('@ai-sdk/provider').LanguageModelV4CallOptions[]} */
@@ -136,7 +136,7 @@ export function fakeModel(t, script) {
     modelId: MODEL,
     doGenerate: async (options) => {
       calls.push(options);
-      return script(calls.length);
+      return script(calls.length, options);
     },
   });
   const original = globalThis.AI_SDK_DEFAULT_PROVIDER;
@@ -189,7 +189,7 @@ export function fakeSlackMcp(t) {
   /** @type {string[]} */
   const tokens = [];
   const state = { closed: 0 };
-  const connect = mock.method(slackMcp, 'connect', async (/** @type {string} */ token) => {
+  const connect = mock.method(slackMcp, 'connectAsUser', async (/** @type {string} */ token) => {
     tokens.push(token);
     return {
       tools: async () =>
@@ -256,4 +256,16 @@ export function freshStores(t) {
       store._cache = originals[i];
     });
   });
+}
+
+/**
+ * A model response that fails once the run was aborted, like a real provider call.
+ * @param {import('@ai-sdk/provider').LanguageModelV4CallOptions} options
+ * @param {import('@ai-sdk/provider').LanguageModelV4GenerateResult} response
+ */
+export function unlessAborted(options, response) {
+  if (options.abortSignal?.aborted) {
+    throw new Error('This operation was aborted');
+  }
+  return response;
 }

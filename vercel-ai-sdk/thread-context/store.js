@@ -1,10 +1,5 @@
 import { getCache } from '@vercel/functions';
 
-/**
- * Conversation history keyed by channel, thread, and requester, in the Vercel Runtime Cache.
- *
- * The cache can't be listed, so each write also sets a marker for the thread that `hasThread` reads.
- */
 export class ConversationStore {
   /**
    * @param {import('@vercel/functions').RuntimeCache} [cache]
@@ -42,12 +37,11 @@ export class ConversationStore {
   }
 
   /**
-   * Whether anyone has an unexpired conversation in the thread.
    * @param {string} channelId
    * @param {string} threadTs
    * @returns {Promise<boolean>}
    */
-  async hasThread(channelId, threadTs) {
+  async hasAnyConversation(channelId, threadTs) {
     return (await this._cache.get(`thread:${channelId}:${threadTs}`)) === true;
   }
 }

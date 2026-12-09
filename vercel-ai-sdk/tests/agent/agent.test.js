@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { beforeEach, describe, it } from 'node:test';
+import { beforeEach, describe, it, mock } from 'node:test';
 
 import {
   BRIEF_READ_TOOLS,
@@ -13,6 +13,7 @@ import {
   RUNBOOK_TOOLS,
   runAgent,
   SYSTEM_PROMPT,
+  stopBeforeTools,
 } from '../../agent/agent.js';
 import { AgentDeps } from '../../agent/deps.js';
 import { TEMPLATE_PATH } from '../../agent/soul.js';
@@ -304,5 +305,50 @@ describe('runAgent', () => {
     fakeModel(t, () => say(''));
     const result = await runAgent(HI, makeDeps({ channelId: 'C123' }));
     assert.strictEqual(result.text, ERROR_REPLY);
+  });
+
+  it("doesn't run a tool the model asked for once stopped", async (t) => {
+    t.mock.method(Math, 'random', () => 0.5);
+    const model = fakeModel(t, (n) => (n === 1 ? call('add_emoji_reaction', { emoji_name: 'tada' }) : say('Done.')));
+    const add = mock.fn(async () => ({ ok: true }));
+    const client = /** @type {any} */ ({ reactions: { add } });
+    const checks = [false, true];
+
+    await assert.rejects(
+      runAgent(HI, makeDeps({ client, channelId: 'C123' }), async () => checks.shift() ?? true),
+      /aborted/,
+    );
+
+    assert.strictEqual(add.mock.callCount(), 0);
+    assert.strictEqual(model.calls.length, 1);
+  });
+});
+
+describe('stopBeforeTools', () => {
+  it('runs the tool while the run is going', async () => {
+    const execute = mock.fn(async () => 'ran');
+    const stop = new AbortController();
+    const tools = stopBeforeTools({ example: /** @type {any} */ ({ execute }) }, async () => false, stop);
+
+    assert.strictEqual(await tools.example.execute?.({}, /** @type {any} */ ({})), 'ran');
+    assert.strictEqual(stop.signal.aborted, false);
+  });
+
+  it('aborts instead of running the tool once stopped', async () => {
+    const execute = mock.fn(async () => 'ran');
+    const stop = new AbortController();
+    const tools = stopBeforeTools({ example: /** @type {any} */ ({ execute }) }, async () => true, stop);
+
+    await assert.rejects(
+      tools.example.execute?.({}, /** @type {any} */ ({})) ?? Promise.resolve(),
+      /The run was stopped/,
+    );
+    assert.strictEqual(execute.mock.callCount(), 0);
+    assert.strictEqual(stop.signal.aborted, true);
+  });
+
+  it('leaves tools without execute alone', () => {
+    const tool = /** @type {any} */ ({ description: 'client side' });
+    assert.strictEqual(stopBeforeTools({ example: tool }, async () => true, new AbortController()).example, tool);
   });
 });

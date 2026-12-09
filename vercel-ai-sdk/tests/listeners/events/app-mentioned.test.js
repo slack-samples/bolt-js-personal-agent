@@ -2,8 +2,17 @@ import assert from 'node:assert';
 import { beforeEach, describe, it, mock } from 'node:test';
 
 import { handleAppMentioned } from '../../../listeners/events/app-mentioned.js';
-import { conversationStore } from '../../../thread-context/index.js';
-import { fakeModel, fakeSlackMcp, freshStores, instructions, say, toolNames, withOwner } from '../../helpers.js';
+import { conversationStore, stopStore } from '../../../thread-context/index.js';
+import {
+  fakeModel,
+  fakeSlackMcp,
+  freshStores,
+  instructions,
+  say,
+  toolNames,
+  unlessAborted,
+  withOwner,
+} from '../../helpers.js';
 
 /**
  * @param {Record<string, any>} context
@@ -140,5 +149,71 @@ describe('handleAppMentioned', () => {
       client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
       ['processing', 'active'],
     );
+  });
+
+  describe('after the stop button', () => {
+    function stoppedMention() {
+      const args = {
+        client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } },
+        context: { botUserId: 'B123', userId: 'U123' },
+        event: { channel: 'C123', text: '<@B123> rotate the secret', thread_ts: 't1', ts: '2.0' },
+        logger: { error: mock.fn() },
+        say: mock.fn(async () => {}),
+        sayStream: mock.fn(),
+      };
+      return args;
+    }
+
+    it('posts nothing and saves no history once the model rejects the aborted run', async (t) => {
+      await stopStore.stop('C123', 't1', '3.0');
+      fakeModel(t, (_callNumber, options) => unlessAborted(options, say('Done.')));
+      const args = stoppedMention();
+
+      await handleAppMentioned(/** @type {any} */ (args));
+
+      assert.strictEqual(args.say.mock.callCount(), 0);
+      assert.strictEqual(args.sayStream.mock.callCount(), 0);
+      assert.strictEqual(args.logger.error.mock.callCount(), 0);
+      assert.strictEqual(await conversationStore.getHistory('C123', 't1', 'U123'), null);
+    });
+
+    it('posts nothing and saves no history when the stop lands after the run finishes', async (t) => {
+      fakeModel(t, () => say('Done.'));
+      const args = stoppedMention();
+      args.client.agents.sessions.setStatus = mock.fn(async ({ status }) => {
+        if (status === 'processing') await stopStore.stop('C123', 't1', '3.0');
+      });
+
+      await handleAppMentioned(/** @type {any} */ (args));
+
+      assert.strictEqual(args.say.mock.callCount(), 0);
+      assert.strictEqual(args.sayStream.mock.callCount(), 0);
+      assert.strictEqual(await conversationStore.getHistory('C123', 't1', 'U123'), null);
+    });
+  });
+
+  it('logs a failed history save without warning under the answer', async (t) => {
+    fakeModel(t, () => say('Done.'));
+    t.mock.method(conversationStore, 'setHistory', async () => {
+      throw new Error('cache down');
+    });
+    const say_ = mock.fn(async () => {});
+    const logger = { error: mock.fn() };
+    const streamer = { append: mock.fn(async () => {}), stop: mock.fn(async () => {}) };
+
+    await handleAppMentioned(
+      /** @type {any} */ ({
+        client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } },
+        context: { botUserId: 'B123', userId: 'U123' },
+        event: { channel: 'C123', text: '<@B123> hi', ts: '1.0' },
+        logger,
+        say: say_,
+        sayStream: () => streamer,
+      }),
+    );
+
+    assert.strictEqual(streamer.stop.mock.callCount(), 1);
+    assert.strictEqual(say_.mock.callCount(), 0);
+    assert.match(logger.error.mock.calls[0].arguments[0], /Failed to save the conversation history: Error: cache down/);
   });
 });

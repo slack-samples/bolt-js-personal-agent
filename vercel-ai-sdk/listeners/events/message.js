@@ -61,7 +61,7 @@ export async function handleMessage(args) {
   }
   if (botUserId && (event.text ?? '').includes(`<@${botUserId}>`)) return;
 
-  if (event.thread_ts && (await conversationStore.hasThread(event.channel, event.thread_ts))) {
+  if (event.thread_ts && (await conversationStore.hasAnyConversation(event.channel, event.thread_ts))) {
     await replyToMessage(args, event, false);
     return;
   }
@@ -100,7 +100,11 @@ async function replyToMessage({ client, context, logger, say, sayStream }, event
     const feedbackBlocks = buildFeedbackBlocks();
     await streamer.stop({ blocks: feedbackBlocks });
 
-    await conversationStore.setHistory(channelId, threadTs, userId, result.messages);
+    try {
+      await conversationStore.setHistory(channelId, threadTs, userId, result.messages);
+    } catch (e) {
+      logger.error(`Failed to save the conversation history: ${e}`);
+    }
   } catch (e) {
     if (await isStopped()) return;
     logger.error(`Failed to handle message: ${e}`);

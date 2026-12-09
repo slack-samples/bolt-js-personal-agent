@@ -264,16 +264,45 @@ export async function buildInstructions(deps) {
  * @param {string} instructions
  * @param {import('ai').ToolSet} appTools
  * @param {import('ai').ToolSet} [mcpTools]
+ * @param {(tools: import('ai').ToolSet) => import('ai').ToolSet} [guardTools]
  */
-export function createPersonalAgent(deps, instructions, appTools, mcpTools = {}) {
+export function createPersonalAgent(deps, instructions, appTools, mcpTools = {}, guardTools = (tools) => tools) {
   const toolsContext = Object.fromEntries(Object.keys(appTools).map((name) => [name, { deps }]));
   return new ToolLoopAgent({
     model: MODEL,
     instructions,
-    tools: { ...mcpTools, ...appTools },
+    tools: guardTools({ ...mcpTools, ...appTools }),
     toolsContext: /** @type {any} */ (toolsContext),
     stopWhen: isStepCount(MAX_TURNS),
   });
+}
+
+/**
+ * @param {import('ai').ToolSet} tools
+ * @param {() => Promise<boolean>} isStopped
+ * @param {AbortController} stop
+ * @returns {import('ai').ToolSet}
+ */
+export function stopBeforeTools(tools, isStopped, stop) {
+  return Object.fromEntries(
+    Object.entries(tools).map(([name, agentTool]) => {
+      const execute = agentTool.execute;
+      if (!execute) return [name, agentTool];
+      return [
+        name,
+        {
+          ...agentTool,
+          execute: async (/** @type {any} */ input, /** @type {any} */ options) => {
+            if (await isStopped()) {
+              stop.abort();
+              throw new Error('The run was stopped');
+            }
+            return await execute(input, options);
+          },
+        },
+      ];
+    }),
+  );
 }
 
 /**
@@ -283,7 +312,7 @@ export function createPersonalAgent(deps, instructions, appTools, mcpTools = {})
  * Privacy wins: user tokens attach only to replies only that user sees.
  * @param {import('ai').ModelMessage[]} messages
  * @param {AgentDeps} deps
- * @param {() => Promise<boolean>} [isStopped] - Checked before each step, to abort the run after the stop button.
+ * @param {() => Promise<boolean>} [isStopped] - Checked before each step and each tool call, to abort the run after the stop button.
  * @returns {Promise<AgentResult>}
  */
 export async function runAgent(messages, deps, isStopped = async () => false) {
@@ -298,17 +327,19 @@ export async function runAgent(messages, deps, isStopped = async () => false) {
     },
   };
   const instructions = await buildInstructions(deps);
+  /** @param {import('ai').ToolSet} tools */
+  const guardTools = (tools) => stopBeforeTools(tools, isStopped, stop);
 
   const token = replyUserToken(deps.userToken, deps.isPrivateReply);
   if (!token) {
-    const result = await createPersonalAgent(deps, instructions, localTools(deps)).generate(call);
+    const result = await createPersonalAgent(deps, instructions, localTools(deps), {}, guardTools).generate(call);
     return toAgentResult(messages, result);
   }
 
-  const mcp = await slackMcp.connect(token);
+  const mcp = await slackMcp.connectAsUser(token);
   try {
     const mcpTools = allowedTools(await mcp.tools(), mcpToolNames(deps));
-    const agent = createPersonalAgent(deps, instructions, mcpLocalTools(deps), mcpTools);
+    const agent = createPersonalAgent(deps, instructions, mcpLocalTools(deps), mcpTools, guardTools);
     const result = await agent.generate(call);
     return toAgentResult(messages, result);
   } finally {
@@ -318,13 +349,13 @@ export async function runAgent(messages, deps, isStopped = async () => false) {
 
 /**
  * @param {import('ai').ModelMessage[]} messages
- * @param {{ text: string, finishReason: string, steps: ReadonlyArray<{ toolCalls: ReadonlyArray<{ toolName: string }> }>, responseMessages: import('ai').ModelMessage[] }} result
+ * @param {{ text: string, stoppedBy?: string, steps: ReadonlyArray<{ toolCalls: ReadonlyArray<{ toolName: string }> }>, responseMessages: import('ai').ModelMessage[] }} result
  * @returns {AgentResult}
  */
 export function toAgentResult(messages, result) {
   const toolNames = result.steps.flatMap((step) => step.toolCalls.map((call) => call.toolName));
   const history = [...messages, ...result.responseMessages];
-  if (result.steps.length >= MAX_TURNS && result.finishReason === 'tool-calls') {
+  if (result.stoppedBy === 'stop-condition') {
     return {
       text: MAX_TURNS_REPLY,
       messages: [...history, { role: 'assistant', content: MAX_TURNS_REPLY }],
