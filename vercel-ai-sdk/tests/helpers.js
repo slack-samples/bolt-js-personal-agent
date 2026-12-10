@@ -259,7 +259,6 @@ export function freshStores(t) {
 }
 
 /**
- * A model response that fails once the run was aborted, like a real provider call.
  * @param {import('@ai-sdk/provider').LanguageModelV4CallOptions} options
  * @param {import('@ai-sdk/provider').LanguageModelV4GenerateResult} response
  */

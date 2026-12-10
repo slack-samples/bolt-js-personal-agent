@@ -312,7 +312,7 @@ export function stopBeforeTools(tools, isStopped, stop) {
  * Privacy wins: user tokens attach only to replies only that user sees.
  * @param {import('ai').ModelMessage[]} messages
  * @param {AgentDeps} deps
- * @param {() => Promise<boolean>} [isStopped] - Checked before each step and each tool call, to abort the run after the stop button.
+ * @param {() => Promise<boolean>} [isStopped]
  * @returns {Promise<AgentResult>}
  */
 export async function runAgent(messages, deps, isStopped = async () => false) {
