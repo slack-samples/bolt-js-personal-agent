@@ -3,7 +3,7 @@ import { describe, it, mock } from 'node:test';
 
 import { handleBrief } from '../../../listeners/commands/brief.js';
 import { connectMessage } from '../../../listeners/install-url.js';
-import { fakeModel, fakeSlackMcp, instructions, say, toolNames, withEnv, withOwner } from '../../helpers.js';
+import { fakeModel, fakeSlackMcp, instructions, textReply, toolNames, withEnv, withOwner } from '../../helpers.js';
 
 /**
  * @param {string | undefined} userToken
@@ -33,7 +33,7 @@ function texts(respond) {
 describe('handleBrief', () => {
   it('is refused for non-owners', async (t) => {
     withOwner(t, 'U456');
-    const model = fakeModel(t, () => say('Brief.'));
+    const model = fakeModel(t, () => textReply('Brief.'));
 
     const { ack, respond } = await brief(undefined);
 
@@ -46,7 +46,7 @@ describe('handleBrief', () => {
   it('asks the owner to connect', async (t) => {
     withOwner(t, 'U123');
     withEnv(t, { SLACK_CLIENT_ID: '123.456', SLACK_REDIRECT_URI: 'https://example.com' });
-    const model = fakeModel(t, () => say('Brief.'));
+    const model = fakeModel(t, () => textReply('Brief.'));
 
     const { ack, respond } = await brief(undefined);
 
@@ -59,7 +59,7 @@ describe('handleBrief', () => {
   it('runs privately and read-only for the connected owner', async (t) => {
     withOwner(t, 'U123');
     const mcp = fakeSlackMcp(t);
-    const model = fakeModel(t, () => say("Here's what needs attention"));
+    const model = fakeModel(t, () => textReply("Here's what needs attention"));
 
     const { ack, respond } = await brief('xoxp-1');
 
@@ -95,7 +95,7 @@ describe('handleBrief', () => {
   it('points to the README without OAuth', async (t) => {
     withOwner(t, 'U123');
     withEnv(t, { SLACK_CLIENT_ID: null });
-    const model = fakeModel(t, () => say('Brief.'));
+    const model = fakeModel(t, () => textReply('Brief.'));
 
     const { respond } = await brief(undefined);
 

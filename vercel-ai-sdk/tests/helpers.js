@@ -24,7 +24,6 @@ export function slackError(error, detail) {
 }
 
 /**
- * Run an app tool directly with `deps` as its context.
  * @param {any} appTool
  * @param {import('../agent/deps.js').AgentDeps} deps
  * @param {Record<string, any>} [input]
@@ -68,7 +67,6 @@ export function withEnv(t, values) {
 }
 
 /**
- * Make the soul store hold `soul` for this test, and record what gets saved.
  * @param {import('node:test').TestContext} t
  * @param {string | null} soul
  */
@@ -89,12 +87,11 @@ export function withSoul(t, soul) {
 let ids = 0;
 
 /**
- * A model response that calls the tool `name` with `input`.
  * @param {string} name
  * @param {Record<string, any>} input
  * @returns {import('@ai-sdk/provider').LanguageModelV4GenerateResult}
  */
-export function call(name, input) {
+export function toolCallReply(name, input) {
   return {
     content: [{ type: 'tool-call', toolCallId: `call_${ids++}`, toolName: name, input: JSON.stringify(input) }],
     finishReason: { unified: 'tool-calls', raw: 'tool_use' },
@@ -104,11 +101,10 @@ export function call(name, input) {
 }
 
 /**
- * A model response that ends the turn with `text`.
  * @param {string} text
  * @returns {import('@ai-sdk/provider').LanguageModelV4GenerateResult}
  */
-export function say(text) {
+export function textReply(text) {
   return {
     content: [{ type: 'text', text }],
     finishReason: { unified: 'stop', raw: 'end_turn' },
@@ -242,7 +238,6 @@ function mapCache() {
 }
 
 /**
- * Give the conversation and stop stores empty caches for this test.
  * @param {import('node:test').TestContext} t
  */
 export function freshStores(t) {
