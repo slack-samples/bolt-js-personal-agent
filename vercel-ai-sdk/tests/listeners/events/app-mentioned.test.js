@@ -8,7 +8,7 @@ import {
   fakeSlackMcp,
   freshStores,
   instructions,
-  say,
+  textReply,
   toolNames,
   unlessAborted,
   withOwner,
@@ -42,7 +42,7 @@ describe('handleAppMentioned', () => {
   });
 
   it('runs the agent without a user token', async (t) => {
-    const model = fakeModel(t, () => say("Here's the runbook."));
+    const model = fakeModel(t, () => textReply("Here's the runbook."));
     const streamer = {
       append: mock.fn(async () => {}),
       stop: mock.fn(async () => {}),
@@ -76,7 +76,7 @@ describe('handleAppMentioned', () => {
   it('uses no token for the owner in a channel', async (t) => {
     withOwner(t, 'U123');
     const mcp = fakeSlackMcp(t);
-    const model = fakeModel(t, () => say("Here's the runbook."));
+    const model = fakeModel(t, () => textReply("Here's the runbook."));
 
     await mention(
       { botUserId: 'B123', userId: 'U123', userToken: 'xoxp-123' },
@@ -92,7 +92,7 @@ describe('handleAppMentioned', () => {
   it("resumes only the requester's history", async (t) => {
     withOwner(t, 'U0WNER');
     await conversationStore.setHistory('C123', 't1', 'U0WNER', [{ role: 'user', content: 'owner secret' }]);
-    const model = fakeModel(t, () => say("Here's the runbook."));
+    const model = fakeModel(t, () => textReply("Here's the runbook."));
 
     await mention({ botUserId: 'B123', userId: 'U123' }, { text: '<@B123> any update?', thread_ts: 't1', ts: 't2' });
 
@@ -104,7 +104,7 @@ describe('handleAppMentioned', () => {
   });
 
   it('ignores mentions from bots', async (t) => {
-    const model = fakeModel(t, () => say('Hi.'));
+    const model = fakeModel(t, () => textReply('Hi.'));
 
     const streamer = await mention(
       { userId: 'U123' },
@@ -116,7 +116,7 @@ describe('handleAppMentioned', () => {
   });
 
   it("strips only the agent's own mention", async (t) => {
-    const model = fakeModel(t, () => say('Asking now.'));
+    const model = fakeModel(t, () => textReply('Asking now.'));
 
     await mention(
       { botUserId: 'B123', userId: 'U123' },
@@ -166,7 +166,7 @@ describe('handleAppMentioned', () => {
 
     it('posts nothing and saves no history once the model rejects the aborted run', async (t) => {
       await stopStore.stop('C123', 't1', '3.0');
-      fakeModel(t, (_callNumber, options) => unlessAborted(options, say('Done.')));
+      fakeModel(t, (_callNumber, options) => unlessAborted(options, textReply('Done.')));
       const args = stoppedMention();
 
       await handleAppMentioned(/** @type {any} */ (args));
@@ -178,7 +178,7 @@ describe('handleAppMentioned', () => {
     });
 
     it('posts nothing and saves no history when the stop lands after the run finishes', async (t) => {
-      fakeModel(t, () => say('Done.'));
+      fakeModel(t, () => textReply('Done.'));
       const args = stoppedMention();
       args.client.agents.sessions.setStatus = mock.fn(async ({ status }) => {
         if (status === 'processing') await stopStore.stop('C123', 't1', '3.0');
@@ -193,7 +193,7 @@ describe('handleAppMentioned', () => {
   });
 
   it('logs a failed history save without warning under the answer', async (t) => {
-    fakeModel(t, () => say('Done.'));
+    fakeModel(t, () => textReply('Done.'));
     t.mock.method(conversationStore, 'setHistory', async () => {
       throw new Error('cache down');
     });

@@ -4,12 +4,12 @@ import { beforeEach, describe, it, mock } from 'node:test';
 import { handleMessage } from '../../../listeners/events/message.js';
 import { conversationStore, stopStore } from '../../../thread-context/index.js';
 import {
-  call,
   fakeModel,
   fakeSlackMcp,
   freshStores,
   instructions,
-  say,
+  textReply,
+  toolCallReply,
   toolNames,
   unlessAborted,
   withOwner,
@@ -81,11 +81,11 @@ describe('handleMessage', () => {
   it('learns with the bot token only', async (t) => {
     const model = fakeModel(t, (callNumber) =>
       callNumber === 1
-        ? call('create_runbook', {
+        ? toolCallReply('create_runbook', {
             markdown: '# Steps\n1. Rotate the signing secret\n2. Redeploy',
             topic: 'Deploys',
           })
-        : say('Added the steps to [Runbook: Deploys](https://example.com/F123).'),
+        : textReply('Added the steps to [Runbook: Deploys](https://example.com/F123).'),
     );
 
     await handle({
@@ -115,7 +115,7 @@ describe('handleMessage', () => {
 
   it('never resumes or stores history while learning', async (t) => {
     await conversationStore.setHistory('C123', 't1', 'U123', [{ role: 'user', content: 'earlier question' }]);
-    const model = fakeModel(t, () => say('Nothing to keep.'));
+    const model = fakeModel(t, () => textReply('Nothing to keep.'));
 
     await handle({ channel_type: 'channel', text: 'Fixed it', ts: 't1' });
 
@@ -128,7 +128,7 @@ describe('handleMessage', () => {
   });
 
   it('stays quiet when no runbook changed', async (t) => {
-    const model = fakeModel(t, () => say('Nothing to keep.'));
+    const model = fakeModel(t, () => textReply('Nothing to keep.'));
 
     await handle({
       channel_type: 'group',
@@ -141,7 +141,7 @@ describe('handleMessage', () => {
   });
 
   it('learns from broadcast thread replies', async (t) => {
-    const model = fakeModel(t, () => say('Nothing to keep.'));
+    const model = fakeModel(t, () => textReply('Nothing to keep.'));
 
     await handle({
       channel_type: 'channel',
@@ -172,8 +172,8 @@ describe('handleMessage', () => {
     context.userToken = undefined;
     fakeModel(t, (callNumber) =>
       callNumber === 1
-        ? call('create_runbook', { topic: 'Deploys', markdown: '# Steps\n1. Rotate the signing secret' })
-        : say('Added the steps to [Runbook: Deploys](https://example.com/F123).'),
+        ? toolCallReply('create_runbook', { topic: 'Deploys', markdown: '# Steps\n1. Rotate the signing secret' })
+        : textReply('Added the steps to [Runbook: Deploys](https://example.com/F123).'),
     );
 
     await handle({
@@ -187,7 +187,7 @@ describe('handleMessage', () => {
   });
 
   it('does not learn from edits or bots', async (t) => {
-    const model = fakeModel(t, () => say('Nothing to keep.'));
+    const model = fakeModel(t, () => textReply('Nothing to keep.'));
 
     await handle({
       channel_type: 'channel',
@@ -205,7 +205,7 @@ describe('handleMessage', () => {
   });
 
   it('does not learn from DMs', async (t) => {
-    const model = fakeModel(t, () => say('Thanks!'));
+    const model = fakeModel(t, () => textReply('Thanks!'));
 
     await handle({ channel_type: 'im', text: 'Thanks!', ts: '1700000000.000100' });
 
@@ -215,7 +215,7 @@ describe('handleMessage', () => {
   });
 
   it("uses the requester's token privately in a DM", async (t) => {
-    const model = fakeModel(t, () => say("Here's what's new."));
+    const model = fakeModel(t, () => textReply("Here's what's new."));
 
     await handle({ channel_type: 'im', text: "What's new?", ts: '1700000000.000100' });
 
@@ -233,7 +233,7 @@ describe('handleMessage', () => {
   it("keeps the owner's history out of a teammate's reply in an engaged thread", async (t) => {
     withOwner(t, 'U0WNER');
     await conversationStore.setHistory('C123', 't1', 'U0WNER', [{ role: 'user', content: 'owner secret' }]);
-    const model = fakeModel(t, () => say('No update yet.'));
+    const model = fakeModel(t, () => textReply('No update yet.'));
 
     await handle({ channel_type: 'channel', text: 'Any update?', thread_ts: 't1', ts: 't2' });
 
@@ -247,7 +247,7 @@ describe('handleMessage', () => {
   });
 
   it('ignores thread replies when the thread is not engaged', async (t) => {
-    const model = fakeModel(t, () => say('Nothing to keep.'));
+    const model = fakeModel(t, () => textReply('Nothing to keep.'));
 
     await handle({ channel_type: 'channel', text: 'Any update?', thread_ts: 't1', ts: 't2' });
 
@@ -258,7 +258,7 @@ describe('handleMessage', () => {
   it("uses no token for the owner's reply in an engaged thread", async (t) => {
     withOwner(t, 'U123');
     await conversationStore.setHistory('C123', 't1', 'U123', []);
-    const model = fakeModel(t, () => say('No update yet.'));
+    const model = fakeModel(t, () => textReply('No update yet.'));
 
     await handle({ channel_type: 'channel', text: 'Any update?', thread_ts: 't1', ts: 't2' });
 
@@ -271,7 +271,7 @@ describe('handleMessage', () => {
 
   it("treats the owner's 'Brief me' DM as a normal DM", async (t) => {
     withOwner(t, 'U123');
-    const model = fakeModel(t, () => say('Here you go.'));
+    const model = fakeModel(t, () => textReply('Here you go.'));
 
     await handle({ channel_type: 'im', text: 'Brief me', ts: '1700000000.000100' });
 
@@ -286,7 +286,7 @@ describe('handleMessage', () => {
 
   it('leaves replies that mention the agent to app_mention', async (t) => {
     await conversationStore.setHistory('C123', 't1', 'U123', []);
-    const model = fakeModel(t, () => say('Nothing to keep.'));
+    const model = fakeModel(t, () => textReply('Nothing to keep.'));
 
     await handle({ channel_type: 'channel', text: '<@UB0T> any update?', thread_ts: 't1', ts: 't2' });
 
@@ -295,7 +295,7 @@ describe('handleMessage', () => {
   });
 
   it('does not learn from a message that mentions the agent', async (t) => {
-    const model = fakeModel(t, () => say('Nothing to keep.'));
+    const model = fakeModel(t, () => textReply('Nothing to keep.'));
 
     await handle({ channel_type: 'channel', text: '<@UB0T> how do I rotate the secret?', ts: '1700000000.000100' });
 
@@ -310,7 +310,7 @@ describe('handleMessage', () => {
         throw new Error('auth failed');
       }),
     };
-    const model = fakeModel(t, () => say('Nothing to keep.'));
+    const model = fakeModel(t, () => textReply('Nothing to keep.'));
 
     await handle({ channel_type: 'channel', text: 'Fixed it', ts: '1700000000.000100' });
 
@@ -322,7 +322,7 @@ describe('handleMessage', () => {
     context = { botToken: 'xoxb-fallback', userId: 'U123' };
     client.auth = { test: mock.fn(async () => ({ ok: true, user_id: 'UB0T' })) };
     await conversationStore.setHistory('C123', 't1', 'U123', []);
-    const model = fakeModel(t, () => say('Nothing to keep.'));
+    const model = fakeModel(t, () => textReply('Nothing to keep.'));
 
     await handle({ channel_type: 'channel', text: '<@UB0T> any update?', thread_ts: 't1', ts: 't2' });
     await handle({ channel_type: 'channel', text: '<@UB0T> still there?', thread_ts: 't1', ts: 't3' });
@@ -333,7 +333,7 @@ describe('handleMessage', () => {
   });
 
   it('still replies to DMs that mention the agent', async (t) => {
-    const model = fakeModel(t, () => say('Hi.'));
+    const model = fakeModel(t, () => textReply('Hi.'));
 
     await handle({ channel_type: 'im', text: '<@UB0T> hello', ts: '1700000000.000100' });
 
@@ -343,7 +343,7 @@ describe('handleMessage', () => {
 
   it('does not learn from a reply in an engaged thread', async (t) => {
     await conversationStore.setHistory('C123', 't1', 'U123', []);
-    const model = fakeModel(t, () => say('No update yet.'));
+    const model = fakeModel(t, () => textReply('No update yet.'));
 
     await handle({ channel_type: 'channel', text: 'Any update?', thread_ts: 't1', ts: 't2' });
 
@@ -353,7 +353,7 @@ describe('handleMessage', () => {
   });
 
   it('replies to a DM that shares a file', async (t) => {
-    const model = fakeModel(t, () => say('Got the file.'));
+    const model = fakeModel(t, () => textReply('Got the file.'));
 
     await handle({ channel_type: 'im', subtype: 'file_share', ts: '1700000000.000100' });
 
@@ -363,7 +363,7 @@ describe('handleMessage', () => {
 
   it('replies to a broadcast reply in an engaged thread', async (t) => {
     await conversationStore.setHistory('C123', 't1', 'U123', []);
-    const model = fakeModel(t, () => say('No update yet.'));
+    const model = fakeModel(t, () => textReply('No update yet.'));
 
     await handle({
       channel_type: 'channel',
@@ -380,7 +380,7 @@ describe('handleMessage', () => {
   });
 
   it('does not reply to edits in a DM', async (t) => {
-    const model = fakeModel(t, () => say('Hi.'));
+    const model = fakeModel(t, () => textReply('Hi.'));
 
     await handle({ channel_type: 'im', subtype: 'message_changed', ts: '1700000000.000100' });
 
@@ -406,7 +406,7 @@ describe('handleMessage', () => {
   describe('after the stop button', () => {
     it('posts nothing and saves no history once the model rejects the aborted run', async (t) => {
       await stopStore.stop('D123', '1.0', '3.0');
-      fakeModel(t, (_callNumber, options) => unlessAborted(options, say('Done.')));
+      fakeModel(t, (_callNumber, options) => unlessAborted(options, textReply('Done.')));
       const sayMock = mock.fn(async () => {});
       const sayStream = mock.fn(() => streamer);
 
@@ -422,7 +422,7 @@ describe('handleMessage', () => {
     });
 
     it('posts nothing and saves no history when the stop lands after the run finishes', async (t) => {
-      fakeModel(t, () => say('Done.'));
+      fakeModel(t, () => textReply('Done.'));
       client.agents.sessions.setStatus = mock.fn(async ({ status }) => {
         if (status === 'processing') await stopStore.stop('D123', '1.0', '3.0');
       });
@@ -441,7 +441,7 @@ describe('handleMessage', () => {
   });
 
   it('logs a failed history save without warning under the answer', async (t) => {
-    fakeModel(t, () => say('Done.'));
+    fakeModel(t, () => textReply('Done.'));
     t.mock.method(conversationStore, 'setHistory', async () => {
       throw new Error('cache down');
     });

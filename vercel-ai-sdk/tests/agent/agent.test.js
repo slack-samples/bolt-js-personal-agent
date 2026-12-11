@@ -17,7 +17,7 @@ import {
 } from '../../agent/agent.js';
 import { AgentDeps } from '../../agent/deps.js';
 import { TEMPLATE_PATH } from '../../agent/soul.js';
-import { call, fakeModel, fakeSlackMcp, say, withOwner, withSoul } from '../helpers.js';
+import { fakeModel, fakeSlackMcp, textReply, toolCallReply, withOwner, withSoul } from '../helpers.js';
 
 /** @type {import('ai').ModelMessage[]} */
 const HI = [{ role: 'user', content: 'hi' }];
@@ -194,7 +194,7 @@ describe('runAgent', () => {
 
   it('ignores the user token for a channel reply', async (t) => {
     const mcp = fakeSlackMcp(t);
-    const model = fakeModel(t, () => say('Done.'));
+    const model = fakeModel(t, () => textReply('Done.'));
     await runAgent(HI, makeDeps({ channelId: 'C123', userToken: 'xoxp-1', isPrivateReply: false }));
     assert.strictEqual(mcp.tokens.length, 0);
     assert.deepStrictEqual(model.toolNames(), BASE_TOOLS);
@@ -202,7 +202,7 @@ describe('runAgent', () => {
 
   it('uses the Slack MCP Server for a private reply with a token', async (t) => {
     const mcp = fakeSlackMcp(t);
-    const model = fakeModel(t, () => say('Done.'));
+    const model = fakeModel(t, () => textReply('Done.'));
     await runAgent(HI, makeDeps({ userToken: 'xoxp-1', isOwner: true, isPrivateReply: true }));
     assert.deepStrictEqual(mcp.tokens, ['xoxp-1']);
     assert.strictEqual(mcp.state.closed, 1);
@@ -211,7 +211,7 @@ describe('runAgent', () => {
 
   it('keeps /brief read-only', async (t) => {
     fakeSlackMcp(t);
-    const model = fakeModel(t, () => say('Done.'));
+    const model = fakeModel(t, () => textReply('Done.'));
     await runAgent(
       HI,
       makeDeps({
@@ -232,7 +232,7 @@ describe('runAgent', () => {
 
   it("uses a guest's own token in their DM", async (t) => {
     const mcp = fakeSlackMcp(t);
-    const model = fakeModel(t, () => say('Done.'));
+    const model = fakeModel(t, () => textReply('Done.'));
     await runAgent(HI, makeDeps({ userId: 'U0GUEST', userToken: 'xoxp-guest', isPrivateReply: true }));
     const names = model.toolNames();
     assert.deepStrictEqual(mcp.tokens, ['xoxp-guest']);
@@ -243,7 +243,7 @@ describe('runAgent', () => {
 
   it('gives a guest DM without a token no soul tools', async (t) => {
     const mcp = fakeSlackMcp(t);
-    const model = fakeModel(t, () => say('Done.'));
+    const model = fakeModel(t, () => textReply('Done.'));
     await runAgent(HI, makeDeps({ userId: 'U0GUEST', isPrivateReply: true }));
     assert.strictEqual(mcp.tokens.length, 0);
     assert.deepStrictEqual(model.toolNames(), BASE_TOOLS);
@@ -259,13 +259,13 @@ describe('runAgent', () => {
   });
 
   it('puts the soul in the system prompt', async (t) => {
-    const model = fakeModel(t, () => say('Done.'));
+    const model = fakeModel(t, () => textReply('Done.'));
     await runAgent(HI, makeDeps({ channelId: 'C123' }));
     assert.ok(model.system().includes('## SOUL\n## Goals\nShip'));
   });
 
   it('returns the history with the reply', async (t) => {
-    fakeModel(t, () => say('Done.'));
+    fakeModel(t, () => textReply('Done.'));
     const result = await runAgent(HI, makeDeps({ channelId: 'C123' }));
     assert.strictEqual(result.text, 'Done.');
     assert.deepStrictEqual(result.messages[0], HI[0]);
@@ -274,27 +274,27 @@ describe('runAgent', () => {
 
   it('reports the tools it called', async (t) => {
     t.mock.method(Math, 'random', () => 0.5);
-    fakeModel(t, (n) => (n === 1 ? call('add_emoji_reaction', { emoji_name: 'tada' }) : say('Done.')));
+    fakeModel(t, (n) => (n === 1 ? toolCallReply('add_emoji_reaction', { emoji_name: 'tada' }) : textReply('Done.')));
     const client = /** @type {any} */ ({ reactions: { add: async () => ({ ok: true }) } });
     const result = await runAgent(HI, makeDeps({ client, channelId: 'C123' }));
     assert.deepStrictEqual(result.toolNames, ['add_emoji_reaction']);
   });
 
   it('aborts the model call once stopped', async (t) => {
-    const model = fakeModel(t, () => say('Done.'));
+    const model = fakeModel(t, () => textReply('Done.'));
     await runAgent(HI, makeDeps({ channelId: 'C123' }), async () => true);
     assert.strictEqual(model.calls[0].abortSignal?.aborted, true);
   });
 
   it('leaves the model call running until stopped', async (t) => {
-    const model = fakeModel(t, () => say('Done.'));
+    const model = fakeModel(t, () => textReply('Done.'));
     await runAgent(HI, makeDeps({ channelId: 'C123' }), async () => false);
     assert.strictEqual(model.calls[0].abortSignal?.aborted, false);
   });
 
   it('explains max turns', async (t) => {
     t.mock.method(Math, 'random', () => 0);
-    const model = fakeModel(t, () => call('add_emoji_reaction', { emoji_name: 'tada' }));
+    const model = fakeModel(t, () => toolCallReply('add_emoji_reaction', { emoji_name: 'tada' }));
     const result = await runAgent(HI, makeDeps({ channelId: 'C123' }));
     assert.strictEqual(model.calls.length, MAX_TURNS);
     assert.strictEqual(result.text, MAX_TURNS_REPLY);
@@ -302,14 +302,16 @@ describe('runAgent', () => {
   });
 
   it('falls back to the error reply on an empty result', async (t) => {
-    fakeModel(t, () => say(''));
+    fakeModel(t, () => textReply(''));
     const result = await runAgent(HI, makeDeps({ channelId: 'C123' }));
     assert.strictEqual(result.text, ERROR_REPLY);
   });
 
   it("doesn't run a tool the model asked for once stopped", async (t) => {
     t.mock.method(Math, 'random', () => 0.5);
-    const model = fakeModel(t, (n) => (n === 1 ? call('add_emoji_reaction', { emoji_name: 'tada' }) : say('Done.')));
+    const model = fakeModel(t, (n) =>
+      n === 1 ? toolCallReply('add_emoji_reaction', { emoji_name: 'tada' }) : textReply('Done.'),
+    );
     const add = mock.fn(async () => ({ ok: true }));
     const client = /** @type {any} */ ({ reactions: { add } });
     const checks = [false, true];
