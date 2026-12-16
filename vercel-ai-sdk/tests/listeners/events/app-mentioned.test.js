@@ -1,6 +1,7 @@
 import assert from 'node:assert';
 import { beforeEach, describe, it, mock } from 'node:test';
 
+import { ERROR_REPLY } from '../../../agent/index.js';
 import { handleAppMentioned, MENTION_GREETING } from '../../../listeners/events/app-mentioned.js';
 import { conversationStore, stopStore } from '../../../thread-context/index.js';
 import {
@@ -144,7 +145,7 @@ describe('handleAppMentioned', () => {
       }),
     );
 
-    assert.strictEqual(say.mock.calls[0].arguments[0].text, ':warning: Something went wrong! (Error: boom)');
+    assert.strictEqual(say.mock.calls[0].arguments[0].text, ERROR_REPLY);
     assert.deepStrictEqual(
       client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
       ['processing', 'active'],
@@ -214,7 +215,8 @@ describe('handleAppMentioned', () => {
 
     assert.strictEqual(streamer.stop.mock.callCount(), 1);
     assert.strictEqual(say_.mock.callCount(), 0);
-    assert.match(logger.error.mock.calls[0].arguments[0], /Failed to save the conversation history: Error: cache down/);
+    assert.strictEqual(logger.error.mock.calls[0].arguments[0], 'Failed to save the conversation history:');
+    assert.strictEqual(logger.error.mock.calls[0].arguments[1].message, 'cache down');
   });
 
   it('saves a bare mention and the greeting as history', async (t) => {

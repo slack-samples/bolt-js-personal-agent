@@ -1,4 +1,4 @@
-import { runAgent } from '../../agent/index.js';
+import { ERROR_REPLY, runAgent } from '../../agent/index.js';
 import { buildReplyDeps } from '../../agent/reply-deps.js';
 import { conversationStore, stopStore } from '../../thread-context/index.js';
 import { buildFeedbackBlocks } from '../views/feedback-builder.js';
@@ -32,7 +32,7 @@ export async function handleAppMentioned({ client, context, event, logger, say, 
           { role: 'assistant', content: MENTION_GREETING },
         ]);
       } catch (e) {
-        logger.error(`Failed to save the conversation history: ${e}`);
+        logger.error('Failed to save the conversation history:', e);
       }
       return;
     }
@@ -55,14 +55,14 @@ export async function handleAppMentioned({ client, context, event, logger, say, 
     try {
       await conversationStore.setHistory(channelId, threadTs, userId, result.messages);
     } catch (e) {
-      logger.error(`Failed to save the conversation history: ${e}`);
+      logger.error('Failed to save the conversation history:', e);
     }
   } catch (e) {
     if (await isStopped()) return;
-    logger.error(`Failed to handle app mention: ${e}`);
+    logger.error('Failed to handle app mention:', e);
     try {
       await say({
-        text: `:warning: Something went wrong! (${e})`,
+        text: ERROR_REPLY,
         thread_ts: event.thread_ts || event.ts,
       });
     } finally {

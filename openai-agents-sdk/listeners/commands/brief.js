@@ -1,5 +1,5 @@
 import { isOwner, ownerUserId } from '../../agent/access.js';
-import { AgentDeps, runAgent } from '../../agent/index.js';
+import { AgentDeps, ERROR_REPLY, runAgent } from '../../agent/index.js';
 import { connectMessage } from '../install-url.js';
 
 const BRIEF_PROMPT = 'Brief me: what needs my attention today?';
@@ -41,7 +41,7 @@ export async function handleBrief({ ack, command, client, context, respond, logg
     const result = await runAgent(BRIEF_PROMPT, deps);
     await respond({ text: result.finalOutput });
   } catch (e) {
-    logger.error(`Failed to handle /brief command: ${e}`);
-    await respond({ text: `:warning: Something went wrong! (${e})` });
+    logger.error('Failed to handle /brief command:', e);
+    await respond({ text: ERROR_REPLY });
   }
 }

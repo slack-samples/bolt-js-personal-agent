@@ -1,4 +1,4 @@
-import { runAgent } from '../../agent/index.js';
+import { ERROR_REPLY, runAgent } from '../../agent/index.js';
 import { buildReplyDeps } from '../../agent/reply-deps.js';
 import { runStore, sessionStore } from '../../thread-context/index.js';
 import { buildFeedbackBlocks } from '../views/feedback-builder.js';
@@ -56,7 +56,7 @@ export async function handleMessage(args) {
   try {
     botUserId = await resolveBotUserId(client, context);
   } catch (e) {
-    logger.error(`Failed to handle message: ${e}`);
+    logger.error('Failed to handle message:', e);
     return;
   }
   if (botUserId && (event.text ?? '').includes(`<@${botUserId}>`)) return;
@@ -102,10 +102,10 @@ async function replyToMessage({ client, context, logger, say, sayStream }, event
     }
   } catch (e) {
     if (run.signal.aborted) return;
-    logger.error(`Failed to handle message: ${e}`);
+    logger.error('Failed to handle message:', e);
     try {
       await say({
-        text: `:warning: Something went wrong! (${e})`,
+        text: ERROR_REPLY,
         thread_ts: event.thread_ts || event.ts,
       });
     } finally {
@@ -150,6 +150,6 @@ async function learnFromMessage({ client, context, logger }, event) {
       });
     }
   } catch (e) {
-    logger.error(`Failed to learn from message: ${e}`);
+    logger.error('Failed to learn from message:', e);
   }
 }
