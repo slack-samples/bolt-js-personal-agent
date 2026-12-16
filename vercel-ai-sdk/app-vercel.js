@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { App, LogLevel } from '@slack/bolt';
 import { createHandler, VercelReceiver } from '@vercel/slack-bolt';
 
+import { warnIfNoOwner } from './agent/access.js';
 import { registerListeners } from './listeners/index.js';
 import { BlobInstallationStore } from './oauth/installation-store.js';
 
@@ -32,5 +33,6 @@ export const app = new App({
 });
 
 registerListeners(app);
+warnIfNoOwner(app.logger);
 
 export const handler = createHandler(app, receiver);
