@@ -14,6 +14,11 @@ updates:
     labels:
       - "npm"
       - "dependencies"
+    groups:
+      ai-sdk:
+        patterns:
+          - "ai"
+          - "@ai-sdk/*"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
