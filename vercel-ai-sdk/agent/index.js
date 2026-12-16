@@ -1,2 +1,2 @@
-export { runAgent } from './agent.js';
+export { ERROR_REPLY, runAgent } from './agent.js';
 export { AgentDeps } from './deps.js';

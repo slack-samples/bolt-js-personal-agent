@@ -3,6 +3,7 @@ import { beforeEach, describe, it, mock } from 'node:test';
 
 import { setTracingDisabled } from '@openai/agents';
 
+import { ERROR_REPLY } from '../../../agent/index.js';
 import { handleAppMentioned } from '../../../listeners/events/app-mentioned.js';
 import { conversationStore } from '../../../thread-context/index.js';
 import { instructions, say, scripted, toolNames } from '../../fake-model.js';
@@ -140,7 +141,7 @@ describe('handleAppMentioned', () => {
       }),
     );
 
-    assert.strictEqual(say.mock.calls[0].arguments[0].text, ':warning: Something went wrong! (Error: boom)');
+    assert.strictEqual(say.mock.calls[0].arguments[0].text, ERROR_REPLY);
     assert.deepStrictEqual(
       client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
       ['processing', 'active'],
