@@ -2,7 +2,7 @@
  * @typedef {Object} StoreEntry
  * @property {string} channelId
  * @property {string} threadTs
- * @property {string} sessionId
+ * @property {string | null} sessionId
  * @property {number} timestamp
  */
 
@@ -55,6 +55,24 @@ export class SessionStore {
       channelId,
       threadTs,
       sessionId,
+      timestamp: Date.now(),
+    });
+    this._cleanup();
+  }
+
+  /**
+   * Count the requester as part of the thread before they have a session, keeping any session they have.
+   * @param {string} channelId
+   * @param {string} threadTs
+   * @param {string} userId
+   * @returns {void}
+   */
+  markEngaged(channelId, threadTs, userId) {
+    if (this.getSession(channelId, threadTs, userId)) return;
+    this._store.set(`${channelId}:${threadTs}:${userId}`, {
+      channelId,
+      threadTs,
+      sessionId: null,
       timestamp: Date.now(),
     });
     this._cleanup();
