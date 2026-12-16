@@ -94,4 +94,19 @@ describe('buildAppHomeView', () => {
       assert.ok(mcpContext.includes('only in your DMs with the agent'));
     }
   });
+
+  it('tells everyone how to get started', () => {
+    for (const soulStatus of [null, 'template', 'personalized']) {
+      const texts = contextTexts(buildAppHomeView(null, false, /** @type {any} */ (soulStatus)));
+      assert.ok(texts.includes('DM me or mention me in a channel to get started.'));
+    }
+  });
+
+  it('shows the /brief hint to the owner only', () => {
+    const hasBriefHint = (/** @type {import('@slack/types').HomeView} */ view) =>
+      contextTexts(view).includes('Run `/brief` to see what needs your attention.');
+    assert.strictEqual(hasBriefHint(buildAppHomeView(null, false, 'template')), true);
+    assert.strictEqual(hasBriefHint(buildAppHomeView(null, false, 'personalized')), true);
+    assert.strictEqual(hasBriefHint(buildAppHomeView(null, false, null)), false);
+  });
 });
