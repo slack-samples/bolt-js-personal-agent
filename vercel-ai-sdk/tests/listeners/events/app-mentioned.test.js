@@ -1,7 +1,8 @@
 import assert from 'node:assert';
 import { beforeEach, describe, it, mock } from 'node:test';
 
-import { handleAppMentioned } from '../../../listeners/events/app-mentioned.js';
+import { ERROR_REPLY } from '../../../agent/index.js';
+import { handleAppMentioned, MENTION_GREETING } from '../../../listeners/events/app-mentioned.js';
 import { conversationStore, stopStore } from '../../../thread-context/index.js';
 import {
   fakeModel,
@@ -144,7 +145,7 @@ describe('handleAppMentioned', () => {
       }),
     );
 
-    assert.strictEqual(say.mock.calls[0].arguments[0].text, ':warning: Something went wrong! (Error: boom)');
+    assert.strictEqual(say.mock.calls[0].arguments[0].text, ERROR_REPLY);
     assert.deepStrictEqual(
       client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
       ['processing', 'active'],
@@ -214,6 +215,30 @@ describe('handleAppMentioned', () => {
 
     assert.strictEqual(streamer.stop.mock.callCount(), 1);
     assert.strictEqual(say_.mock.callCount(), 0);
-    assert.match(logger.error.mock.calls[0].arguments[0], /Failed to save the conversation history: Error: cache down/);
+    assert.strictEqual(logger.error.mock.calls[0].arguments[0], 'Failed to save the conversation history:');
+    assert.strictEqual(logger.error.mock.calls[0].arguments[1].message, 'cache down');
+  });
+
+  it('saves a bare mention and the greeting as history', async (t) => {
+    const model = fakeModel(t, () => textReply('Hi.'));
+    const say = mock.fn(async () => {});
+    await handleAppMentioned(
+      /** @type {any} */ ({
+        client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } },
+        context: { botUserId: 'B123', userId: 'U123' },
+        event: { channel: 'C123', text: '<@B123>', thread_ts: 't1', ts: 't2' },
+        logger: { error: mock.fn() },
+        say,
+        sayStream: () => ({ append: mock.fn(async () => {}), stop: mock.fn(async () => {}) }),
+      }),
+    );
+
+    assert.deepStrictEqual(say.mock.calls[0].arguments[0], { text: MENTION_GREETING, thread_ts: 't1' });
+    assert.strictEqual(model.inputs.length, 0);
+    assert.strictEqual(await conversationStore.hasAnyConversation('C123', 't1'), true);
+    assert.deepStrictEqual(await conversationStore.getHistory('C123', 't1', 'U123'), [
+      { role: 'user', content: '<@B123>' },
+      { role: 'assistant', content: MENTION_GREETING },
+    ]);
   });
 });

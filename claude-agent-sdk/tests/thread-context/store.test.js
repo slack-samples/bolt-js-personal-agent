@@ -43,6 +43,18 @@ describe('SessionStore', () => {
     assert.strictEqual(store.hasThread('C1', 'T2'), false);
   });
 
+  it('markEngaged counts the thread without a session', () => {
+    store.markEngaged('C1', 'T1', 'U1');
+    assert.strictEqual(store.hasThread('C1', 'T1'), true);
+    assert.strictEqual(store.getSession('C1', 'T1', 'U1'), null);
+  });
+
+  it('markEngaged keeps an existing session', () => {
+    store.setSession('C1', 'T1', 'U1', 'session-1');
+    store.markEngaged('C1', 'T1', 'U1');
+    assert.strictEqual(store.getSession('C1', 'T1', 'U1'), 'session-1');
+  });
+
   it('expires entries after TTL', async () => {
     const shortStore = new SessionStore(0);
     shortStore.setSession('C1', 'T1', 'U1', 'sid-abc');

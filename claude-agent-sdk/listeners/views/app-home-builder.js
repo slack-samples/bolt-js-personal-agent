@@ -28,6 +28,15 @@ export function buildAppHomeView(installUrl = null, isConnected = false, soulSta
         text: "I answer as my owner's agent, keep runbooks current, and never decide for my owner.",
       },
     },
+    {
+      type: 'context',
+      elements: [
+        {
+          type: 'mrkdwn',
+          text: 'DM me or mention me in a channel to get started.',
+        },
+      ],
+    },
     { type: 'divider' },
   ];
 
@@ -46,6 +55,18 @@ export function buildAppHomeView(installUrl = null, isConnected = false, soulSta
         type: 'mrkdwn',
         text: ':white_check_mark: *Your soul is set up.* Say "update my soul" anytime.',
       },
+    });
+  }
+
+  if (soulStatus) {
+    blocks.push({
+      type: 'context',
+      elements: [
+        {
+          type: 'mrkdwn',
+          text: 'Run `/brief` to see what needs your attention.',
+        },
+      ],
     });
   }
 

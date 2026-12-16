@@ -1,7 +1,11 @@
-import { runAgent } from '../../agent/index.js';
+import { assistant, user } from '@openai/agents';
+
+import { ERROR_REPLY, runAgent } from '../../agent/index.js';
 import { buildReplyDeps } from '../../agent/reply-deps.js';
 import { conversationStore, runStore } from '../../thread-context/index.js';
 import { buildFeedbackBlocks } from '../views/feedback-builder.js';
+
+export const MENTION_GREETING = "Hey there! How can I help you? Ask me anything and I'll do my best.";
 
 /**
  * Handle app_mention events and run the agent.
@@ -21,10 +25,9 @@ export async function handleAppMentioned({ client, context, event, logger, say, 
     const cleanedText = text.replaceAll(`<@${context.botUserId}>`, '').trim();
 
     if (!cleanedText) {
-      await say({
-        text: "Hey there! How can I help you? Ask me anything and I'll do my best.",
-        thread_ts: threadTs,
-      });
+      await say({ text: MENTION_GREETING, thread_ts: threadTs });
+      const history = conversationStore.getHistory(channelId, threadTs, userId) ?? [];
+      conversationStore.setHistory(channelId, threadTs, userId, [...history, user(text), assistant(MENTION_GREETING)]);
       return;
     }
 
@@ -46,10 +49,10 @@ export async function handleAppMentioned({ client, context, event, logger, say, 
     conversationStore.setHistory(channelId, threadTs, userId, result.history);
   } catch (e) {
     if (run.signal.aborted) return;
-    logger.error(`Failed to handle app mention: ${e}`);
+    logger.error('Failed to handle app mention:', e);
     try {
       await say({
-        text: `:warning: Something went wrong! (${e})`,
+        text: ERROR_REPLY,
         thread_ts: event.thread_ts || event.ts,
       });
     } finally {

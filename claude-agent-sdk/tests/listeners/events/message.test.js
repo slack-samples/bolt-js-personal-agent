@@ -1,7 +1,7 @@
 import assert from 'node:assert';
 import { beforeEach, describe, it, mock } from 'node:test';
 
-import { sdk } from '../../../agent/agent.js';
+import { ERROR_REPLY, sdk } from '../../../agent/agent.js';
 import { handleMessage } from '../../../listeners/events/message.js';
 import { sessionStore } from '../../../thread-context/index.js';
 import { answer, setEnv } from '../../helpers.js';
@@ -126,7 +126,7 @@ describe('handleMessage', () => {
       ts: '1700000000.000100',
     });
 
-    assert.ok(logger.error.mock.calls[0].arguments[0].includes('test exception'));
+    assert.strictEqual(logger.error.mock.calls[0].arguments[1].message, 'test exception');
   });
 
   it('learns with the bot token without a user token', async (t) => {
@@ -274,7 +274,7 @@ describe('handleMessage', () => {
     await handle({ channel_type: 'channel', text: 'Fixed it', ts: '1700000000.000100' });
 
     assert.strictEqual(query.mock.callCount(), 0);
-    assert.ok(logger.error.mock.calls[0].arguments[0].includes('auth failed'));
+    assert.strictEqual(logger.error.mock.calls[0].arguments[1].message, 'auth failed');
   });
 
   it('looks up the bot user once when the context has none', async (t) => {
@@ -355,7 +355,7 @@ describe('handleMessage', () => {
 
     await handle({ channel_type: 'im', text: "What's new?", ts: '1700000000.000100' }, { say });
 
-    assert.strictEqual(say.mock.calls[0].arguments[0].text, ':warning: Something went wrong! (Error: boom)');
+    assert.strictEqual(say.mock.calls[0].arguments[0].text, ERROR_REPLY);
     assert.deepStrictEqual(
       client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
       ['processing', 'active'],

@@ -1,4 +1,4 @@
-import { AgentDeps, runAgent } from '../../agent/index.js';
+import { AgentDeps, ERROR_REPLY, runAgent } from '../../agent/index.js';
 import { buildReplyDeps } from '../../agent/reply-deps.js';
 import { conversationStore, stopStore } from '../../thread-context/index.js';
 import { buildFeedbackBlocks } from '../views/feedback-builder.js';
@@ -56,7 +56,7 @@ export async function handleMessage(args) {
   try {
     botUserId = await resolveBotUserId(client, context);
   } catch (e) {
-    logger.error(`Failed to handle message: ${e}`);
+    logger.error('Failed to handle message:', e);
     return;
   }
   if (botUserId && (event.text ?? '').includes(`<@${botUserId}>`)) return;
@@ -103,14 +103,14 @@ async function replyToMessage({ client, context, logger, say, sayStream }, event
     try {
       await conversationStore.setHistory(channelId, threadTs, userId, result.messages);
     } catch (e) {
-      logger.error(`Failed to save the conversation history: ${e}`);
+      logger.error('Failed to save the conversation history:', e);
     }
   } catch (e) {
     if (await isStopped()) return;
-    logger.error(`Failed to handle message: ${e}`);
+    logger.error('Failed to handle message:', e);
     try {
       await say({
-        text: `:warning: Something went wrong! (${e})`,
+        text: ERROR_REPLY,
         thread_ts: event.thread_ts || event.ts,
       });
     } finally {
@@ -156,6 +156,6 @@ async function learnFromMessage({ client, context, logger }, event) {
       });
     }
   } catch (e) {
-    logger.error(`Failed to learn from message: ${e}`);
+    logger.error('Failed to learn from message:', e);
   }
 }

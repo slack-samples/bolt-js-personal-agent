@@ -1,9 +1,10 @@
 import assert from 'node:assert';
 import { beforeEach, describe, it, mock } from 'node:test';
 
-import { setTracingDisabled } from '@openai/agents';
+import { assistant, setTracingDisabled, user } from '@openai/agents';
 
-import { handleAppMentioned } from '../../../listeners/events/app-mentioned.js';
+import { ERROR_REPLY } from '../../../agent/index.js';
+import { handleAppMentioned, MENTION_GREETING } from '../../../listeners/events/app-mentioned.js';
 import { conversationStore } from '../../../thread-context/index.js';
 import { instructions, say, scripted, toolNames } from '../../fake-model.js';
 import { fakeSlackMcp, withOwner } from '../../helpers.js';
@@ -140,10 +141,33 @@ describe('handleAppMentioned', () => {
       }),
     );
 
-    assert.strictEqual(say.mock.calls[0].arguments[0].text, ':warning: Something went wrong! (Error: boom)');
+    assert.strictEqual(say.mock.calls[0].arguments[0].text, ERROR_REPLY);
     assert.deepStrictEqual(
       client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
       ['processing', 'active'],
     );
+  });
+
+  it('saves a bare mention and the greeting as history', async (t) => {
+    const model = scripted(t, () => say('Hi.'));
+    const sayFn = mock.fn(async () => {});
+    await handleAppMentioned(
+      /** @type {any} */ ({
+        client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } },
+        context: { botUserId: 'B123', userId: 'U123' },
+        event: { channel: 'C123', text: '<@B123>', thread_ts: 't1', ts: 't2' },
+        logger: { error: mock.fn() },
+        say: sayFn,
+        sayStream: () => ({ append: mock.fn(async () => {}), stop: mock.fn(async () => {}) }),
+      }),
+    );
+
+    assert.deepStrictEqual(sayFn.mock.calls[0].arguments[0], { text: MENTION_GREETING, thread_ts: 't1' });
+    assert.strictEqual(model.inputs.length, 0);
+    assert.strictEqual(conversationStore.hasThread('C123', 't1'), true);
+    assert.deepStrictEqual(conversationStore.getHistory('C123', 't1', 'U123'), [
+      user('<@B123>'),
+      assistant(MENTION_GREETING),
+    ]);
   });
 });

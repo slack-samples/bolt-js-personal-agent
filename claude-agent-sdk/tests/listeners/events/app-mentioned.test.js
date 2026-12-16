@@ -1,8 +1,8 @@
 import assert from 'node:assert';
 import { beforeEach, describe, it, mock } from 'node:test';
 
-import { sdk } from '../../../agent/agent.js';
-import { handleAppMentioned } from '../../../listeners/events/app-mentioned.js';
+import { ERROR_REPLY, sdk } from '../../../agent/agent.js';
+import { handleAppMentioned, MENTION_GREETING } from '../../../listeners/events/app-mentioned.js';
 import { sessionStore } from '../../../thread-context/index.js';
 import { answer, setEnv } from '../../helpers.js';
 
@@ -127,10 +127,49 @@ describe('handleAppMentioned', () => {
       }),
     );
 
-    assert.strictEqual(say.mock.calls[0].arguments[0].text, ':warning: Something went wrong! (Error: boom)');
+    assert.strictEqual(say.mock.calls[0].arguments[0].text, ERROR_REPLY);
     assert.deepStrictEqual(
       client.agents.sessions.setStatus.mock.calls.map((call) => call.arguments[0].status),
       ['processing', 'active'],
     );
+  });
+
+  it('keeps the thread engaged after a bare mention', async (t) => {
+    const query = t.mock.method(sdk, 'query', answer('Hi.'));
+    const say = mock.fn(async () => {});
+    await handleAppMentioned(
+      /** @type {any} */ ({
+        client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } },
+        context: { botUserId: 'B123', userId: 'U123' },
+        event: { channel: 'C123', text: '<@B123>', thread_ts: 't1', ts: 't2' },
+        logger: { error: mock.fn() },
+        say,
+        sayStream: () => ({ append: mock.fn(async () => {}), stop: mock.fn(async () => {}) }),
+      }),
+    );
+
+    assert.deepStrictEqual(say.mock.calls[0].arguments[0], { text: MENTION_GREETING, thread_ts: 't1' });
+    assert.strictEqual(query.mock.callCount(), 0);
+    assert.strictEqual(sessionStore.hasThread('C123', 't1'), true);
+    assert.strictEqual(sessionStore.getSession('C123', 't1', 'U123'), null);
+  });
+
+  it('keeps an existing session after a bare mention', async (t) => {
+    sessionStore.setSession('C123', 't1', 'U123', 'session-1');
+    t.mock.method(sdk, 'query', answer('Hi.'));
+    const say = mock.fn(async () => {});
+    await handleAppMentioned(
+      /** @type {any} */ ({
+        client: { agents: { sessions: { setStatus: mock.fn(async () => {}) } } },
+        context: { botUserId: 'B123', userId: 'U123' },
+        event: { channel: 'C123', text: '<@B123>', thread_ts: 't1', ts: 't2' },
+        logger: { error: mock.fn() },
+        say,
+        sayStream: () => ({ append: mock.fn(async () => {}), stop: mock.fn(async () => {}) }),
+      }),
+    );
+
+    assert.deepStrictEqual(say.mock.calls[0].arguments[0], { text: MENTION_GREETING, thread_ts: 't1' });
+    assert.strictEqual(sessionStore.getSession('C123', 't1', 'U123'), 'session-1');
   });
 });
