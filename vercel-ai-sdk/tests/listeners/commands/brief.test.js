@@ -1,6 +1,7 @@
 import assert from 'node:assert';
 import { describe, it, mock } from 'node:test';
 
+import { ERROR_REPLY } from '../../../agent/index.js';
 import { handleBrief } from '../../../listeners/commands/brief.js';
 import { connectMessage } from '../../../listeners/install-url.js';
 import { fakeModel, fakeSlackMcp, instructions, textReply, toolNames, withEnv, withOwner } from '../../helpers.js';
@@ -89,7 +90,7 @@ describe('handleBrief', () => {
     assert.strictEqual(ack.mock.callCount(), 1);
     assert.strictEqual(respond.mock.callCount(), 2);
     assert.strictEqual(texts(respond)[0], 'Putting your brief together…');
-    assert.ok(texts(respond)[1].text.includes(':warning:'));
+    assert.strictEqual(texts(respond)[1].text, ERROR_REPLY);
   });
 
   it('points to the README without OAuth', async (t) => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert';
 import { describe, it, mock } from 'node:test';
 
-import { BRIEF_READ_TOOLS, sdk } from '../../../agent/agent.js';
+import { BRIEF_READ_TOOLS, ERROR_REPLY, sdk } from '../../../agent/agent.js';
 import { handleBrief } from '../../../listeners/commands/brief.js';
 import { connectMessage } from '../../../listeners/install-url.js';
 import { allowedOn, answer, setEnv } from '../../helpers.js';
@@ -89,7 +89,7 @@ describe('handleBrief', () => {
     const args = respondArgs(respond);
     assert.strictEqual(args.length, 2);
     assert.strictEqual(args[0], 'Putting your brief together…');
-    assert.ok(args[1].text.includes(':warning:'));
+    assert.strictEqual(args[1].text, ERROR_REPLY);
   });
 
   it('points to the README without OAuth', async (t) => {
