@@ -2,6 +2,7 @@ import 'dotenv/config';
 
 import { App, LogLevel } from '@slack/bolt';
 
+import { warnIfNoOwner } from './agent/access.js';
 import { registerListeners } from './listeners/index.js';
 
 const app = new App({
@@ -14,6 +15,7 @@ const app = new App({
 });
 
 registerListeners(app);
+warnIfNoOwner(app.logger);
 
 (async () => {
   await app.start();

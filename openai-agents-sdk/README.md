@@ -210,7 +210,7 @@ OPENAI_API_KEY=YOUR_OPENAI_API_KEY
 4. Set `OWNER_USER_ID` to your Slack user ID. To find it, click your profile in Slack, then _More_ → _Copy member ID_:
 
 ```sh
-OWNER_USER_ID=YOUR_USER_ID
+OWNER_USER_ID=YOUR_SLACK_USER_ID
 ```
 
 5. (Optional) Copy `SOUL.template.md` to `SOUL.md` and fill in your information, or let the agent interview you when you first DM it:

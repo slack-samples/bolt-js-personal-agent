@@ -1,7 +1,7 @@
 import assert from 'node:assert';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 
-import { isOwner, ownerUserId, replyUserToken } from '../../agent/access.js';
+import { isOwner, ownerUserId, replyUserToken, warnIfNoOwner } from '../../agent/access.js';
 import { setEnv } from '../helpers.js';
 
 describe('access', () => {
@@ -28,5 +28,26 @@ describe('access', () => {
     assert.strictEqual(replyUserToken('xoxp-1', true), 'xoxp-1');
     assert.strictEqual(replyUserToken('xoxp-1', false), undefined);
     assert.strictEqual(replyUserToken(undefined, true), undefined);
+  });
+
+  it('has no owner when OWNER_USER_ID is the placeholder', (t) => {
+    setEnv(t, { OWNER_USER_ID: 'YOUR_SLACK_USER_ID' });
+    assert.strictEqual(ownerUserId(), null);
+    assert.strictEqual(isOwner('YOUR_SLACK_USER_ID'), false);
+  });
+
+  it('warns at startup when nobody owns the agent', (t) => {
+    setEnv(t, { OWNER_USER_ID: undefined });
+    const logger = { warn: mock.fn() };
+    warnIfNoOwner(/** @type {any} */ (logger));
+    assert.strictEqual(logger.warn.mock.callCount(), 1);
+    assert.ok(logger.warn.mock.calls[0].arguments[0].includes('OWNER_USER_ID'));
+  });
+
+  it('does not warn when the agent has an owner', (t) => {
+    setEnv(t, { OWNER_USER_ID: 'U0WNER' });
+    const logger = { warn: mock.fn() };
+    warnIfNoOwner(/** @type {any} */ (logger));
+    assert.strictEqual(logger.warn.mock.callCount(), 0);
   });
 });

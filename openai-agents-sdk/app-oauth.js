@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import { App, FileInstallationStore, LogLevel } from '@slack/bolt';
 
+import { warnIfNoOwner } from './agent/access.js';
 import { registerListeners } from './listeners/index.js';
 
 const manifest = JSON.parse(readFileSync('manifest.json', 'utf-8'));
@@ -46,6 +47,7 @@ const app = new App({
 });
 
 registerListeners(app);
+warnIfNoOwner(app.logger);
 
 (async () => {
   const port = Number.parseInt(process.env.PORT || '3000', 10);
