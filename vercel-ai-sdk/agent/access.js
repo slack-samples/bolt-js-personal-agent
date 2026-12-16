@@ -16,7 +16,7 @@ export function warnIfNoOwner(logger) {
   if (ownerUserId()) return;
   logger.warn(
     'OWNER_USER_ID is unset or still the YOUR_SLACK_USER_ID placeholder, so nobody owns this agent. ' +
-      'Onboarding and /brief stay locked until you fix it. Set OWNER_USER_ID to your Slack user ID and redeploy.',
+      'Onboarding and /brief stay locked until you fix it. Set OWNER_USER_ID to your Slack user ID in .env and restart, or in your Vercel environment variables and redeploy.',
   );
 }
 
